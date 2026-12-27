@@ -62,7 +62,7 @@ Surprise switches are noted in `~/Library/Logs/Mirage/switches.log` on your Mac.
 
 - Mainly tested on one 14-inch MacBook Pro with a notch, on macOS 27.3.
 - There is no settings file. Items, colours and sizes are in the source.
-- App icons cover the apps I use. Add yours in `Sources/Mirage/Design/AppIcons.swift`.
+- App icons come from the icon font. An app it doesn't know gets its first letter in a tile; you can pick an SF Symbol for it in `Sources/Mirage/Design/AppIcons.swift`. After updating the font, `make icons install` picks up its new icons.
 - The Bluetooth power switch and `who-switched` use macOS functions that Apple doesn't document, so an update could break them.
 
 ## Credits

@@ -1,6 +1,7 @@
 # make install        build, sign, put into ~/Applications and (re)start
 # make test           unit tests
 # make check-clicks   ask macOS which window gets a click on the bar (needs the desktop in view)
+# make icons          update the app icon list to the latest icon font
 # make stop           quit the running bar
 
 APP     := Mirage.app
@@ -15,7 +16,7 @@ endif
 # Lets you run who-switched in a terminal. Left alone if something else already has that name.
 TOOL    := $(HOME)/.local/bin/who-switched
 
-.PHONY: bundle install test check-clicks stop
+.PHONY: bundle install test check-clicks icons stop
 
 bundle:
 	swift build -c release
@@ -23,7 +24,7 @@ bundle:
 	mkdir -p $(BUNDLE)/Contents/MacOS $(BUNDLE)/Contents/Resources
 	cp .build/release/Mirage $(BUNDLE)/Contents/MacOS/Mirage
 	cp Support/Info.plist $(BUNDLE)/Contents/Info.plist
-	cp LICENSE Support/StableBar-LICENSE Support/who-switched $(BUNDLE)/Contents/Resources/
+	cp LICENSE Support/StableBar-LICENSE Support/who-switched Support/icon_map.json $(BUNDLE)/Contents/Resources/
 	@[ "$(IDENTITY)" != "-" ] || echo "No Apple Development certificate found: signing ad hoc. macOS will ask for the permissions again after each build."
 	codesign --force --sign "$(IDENTITY)" $(BUNDLE)
 
@@ -42,6 +43,10 @@ test:
 
 check-clicks:
 	@swift Scripts/check-clicks.swift
+
+icons:
+	curl -fsSL -o .build/icon_map.json https://github.com/kvndrsslr/sketchybar-app-font/releases/latest/download/icon_map.json
+	mv .build/icon_map.json Support/icon_map.json
 
 stop:
 	@pkill -x Mirage || true

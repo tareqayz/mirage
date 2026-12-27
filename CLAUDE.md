@@ -12,7 +12,7 @@ Sources (`Sources/Mirage/`):
 - `Dropdowns/`: `Dropdowns` (opening, switching, keyboard), `Tiles` (building blocks), one file per dropdown, `AppleMenu` (a real `NSMenu`).
 - `Services/`: one observable class per data source. They follow macOS notifications and `aerospace subscribe`; only the open dropdown polls.
 - `Switches/`: "Figma brought you here · Back" when a workspace switch isn't explained by anything the user did.
-- `Design/`: `Palette` (Day, Night, and the navy variant for bright wallpapers) and `AppIcons` (app name → sketchybar-app-font ligature).
+- `Design/`: `Palette` (Day, Night, and the navy variant for bright wallpapers) and `AppIcons` (app name → glyph from the font's own list, `Support/icon_map.json`, else an SF Symbol or letter tile). `make icons` updates the list.
 
 Things that took measuring:
 - **Clicks.** While the menu bar auto-hides on a display with a notch, MenuBarAgent keeps an invisible full-width window at level 25 over it, which takes every click. The bar sits at level 26 while that window is there, and at level 3 while the real menu bar (level 24) shows.

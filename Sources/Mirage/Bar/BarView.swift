@@ -63,6 +63,22 @@ private struct InkText: View {
     }
 }
 
+/// The icons of a workspace's apps.
+private struct AppIconRow: View {
+    let apps: [String]
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(apps, id: \.self) { app in
+                switch AppIcons.icon(for: app) {
+                case .glyph(let ligature): InkText(ligature, AppIcons.font, 14).offset(y: 1)
+                case .symbol(let name): Image(systemName: name).font(.system(size: 13)).offset(y: 0.5)
+                }
+            }
+        }
+    }
+}
+
 private struct AppleItem: View {
     let geometry: BarGeometry
     @Environment(Theme.self) private var theme
@@ -93,7 +109,7 @@ private struct WorkspaceItems: View {
                 HStack(spacing: 4) {
                     InkText(space.id, "HackNF-Bold", 12).offset(y: 0.5)
                     if !space.apps.isEmpty {
-                        InkText(space.apps.map(AppIcons.ligature).joined(separator: " "), "sketchybar-app-font", 14).offset(y: 1)
+                        AppIconRow(apps: space.apps)
                     }
                 }
                 .foregroundStyle(isFocused ? theme.palette.ink : theme.palette.inkDim)
