@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""who-switched [minutes]: what came to the front lately, who asked for it, and was it you?
+
+Run it right after a surprise switch (default: the last 5 minutes). It reads macOS's own log, which
+names the program behind every change of the front app, and when you last pressed a key. Mouse clicks
+are not in the log, so "no key" can also mean that you clicked something.
+"""
+import ctypes, re, subprocess, sys
+from datetime import datetime
+
+RECENT = 1.5  # seconds: a key this shortly before a switch probably caused it
+IDLE = 10     # seconds without keys after which no modifier can still be held
+
+# WindowServer logs who asked ("6a443[SetFrontProcess…]: Making … 0x0-0x73073 the front process") and
+# every key event. The number before the bracket is the asking program's window server connection.
+PREDICATE = (
+    'process == "WindowServer" AND ((subsystem == "com.apple.SkyLight.processes" AND category == "Focus")'
+    ' OR (subsystem == "com.apple.SkyLight" AND category == "KeyboardEvent"))'
+)
+
+
+def running_programs():
+    """Connection -> name and process serial number -> name, for everything that runs now."""
+    sky = ctypes.CDLL("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight")
+    services = ctypes.CDLL("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")
+
+    class Serial(ctypes.Structure):
+        _fields_ = [("high", ctypes.c_uint32), ("low", ctypes.c_uint32)]
+
+    connections, serials, mine = {}, {}, sky.SLSMainConnectionID()
+    for line in subprocess.run(["ps", "-axo", "pid=,comm="], capture_output=True, text=True).stdout.splitlines():
+        pid, path = line.strip().split(None, 1)
+        serial, connection = Serial(), ctypes.c_int(0)
+        if services.GetProcessForPID(int(pid), ctypes.byref(serial)) != 0:
+            continue
+        serials[f"{serial.low:x}"] = path.split("/")[-1]
+        if sky.SLSGetConnectionIDForPSN(mine, ctypes.byref(serial), ctypes.byref(connection)) == 0:
+            connections[f"{connection.value & 0xffffffff:x}"] = path.split("/")[-1]
+    return connections, serials
+
+
+def read(log, connections, serials):
+    """One (time, app, asked by, seconds since the last key, modifier still held) per switch."""
+    # The log also names the apps that were in front and have quit since.
+    for m in re.finditer(r"frontmostProcess: 0x0-0x([0-9a-f]+) \(([^)]+)\) mainConnectionID: ([0-9A-F]+)", log):
+        serials[m[1]] = connections[m[3].lower()] = m[2]
+
+    last_key, held = None, False
+    for line in log.splitlines():
+        stamp = re.match(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}", line)
+        if not stamp:
+            continue
+        at = datetime.strptime(stamp[0], "%Y-%m-%d %H:%M:%S.%f")
+        wait = (at - last_key).total_seconds() if last_key else None
+        if key := re.search(r"kCGSEvent(KeyDown|KeyUp|FlagsChanged) event", line):
+            if wait is None or wait > IDLE:
+                held = False
+            # A modifier logs one event when it goes down and one when it comes up.
+            if key[1] == "FlagsChanged":
+                held = not held
+            last_key = at
+        elif m := re.search(r"([0-9a-f]+)\[SetFrontProcess\w*\]: \[DataSource\] Making \S+ 0x0-0x([0-9a-f]+) the front", line):
+            app = serials.get(m[2], f"unknown ({m[2]})")
+            asker = connections.get(m[1], f"unknown ({m[1]})")
+            yield at, app, "itself" if asker == app else asker, wait, held and wait is not None and wait <= IDLE
+
+
+def main():
+    minutes = sys.argv[1] if len(sys.argv) > 1 else "5"
+    if not minutes.isdigit():
+        sys.exit(__doc__)
+    log = subprocess.run(
+        ["/usr/bin/log", "show", "--last", f"{minutes}m", "--style", "compact", "--predicate", PREDICATE],
+        capture_output=True, text=True, errors="replace",
+    ).stdout
+    switches = list(read(log, *running_programs()))
+    if not switches:
+        sys.exit(f"No app came to the front in the last {minutes} minutes.")
+
+    # Mirage reads the first three columns (Sources/Mirage/Switches/SwitchLog.swift).
+    print(f"{'time':<14}{'came to the front':<24}{'asked by':<24}last key before")
+    for at, app, asker, wait, held in switches:
+        yours = held or (wait is not None and wait < RECENT)
+        note = "none" if wait is None else f"{wait:.1f} s" + (", still held" if held and wait >= RECENT else "")
+        print(f"{at:%H:%M:%S.%f}"[:12].ljust(14) + f"{app[:22]:<24}{asker[:22]:<24}{note}" + ("" if yours else "   <-- no key"))
+
+
+if __name__ == "__main__":
+    main()

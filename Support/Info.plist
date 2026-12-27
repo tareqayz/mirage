@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key><string>local.mirage.bar</string>
+	<key>CFBundleName</key><string>Mirage</string>
+	<key>CFBundleExecutable</key><string>Mirage</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>1.0</string>
+	<key>CFBundleVersion</key><string>1</string>
+	<key>LSMinimumSystemVersion</key><string>27.0</string>
+	<key>LSUIElement</key><true/>
+	<key>NSLocationUsageDescription</key><string>macOS only gives the name of your Wi-Fi network to apps that may use your location. Mirage doesn't read or send the location itself.</string>
+	<key>NSLocationWhenInUseUsageDescription</key><string>macOS only gives the name of your Wi-Fi network to apps that may use your location. Mirage doesn't read or send the location itself.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key><string>Shows your paired devices and connects them.</string>
+	<key>NSAppleEventsUsageDescription</key><string>Opens the Restart and Shut Down dialogs from the Apple menu.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key><string>Mirage dropdown</string>
+			<key>CFBundleURLSchemes</key><array><string>mirage</string></array>
+		</dict>
+	</array>
+</dict>
+</plist>
