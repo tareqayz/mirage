@@ -10,6 +10,11 @@ final class Model {
     let bluetooth = Bluetooth()
     let weather = Weather()
     let clock = Clock()
+    let battery = Battery()
+    let focus = Focus(Helper())
+    let agents = Agents()
+    let nowPlaying = NowPlaying()
+    let island = Island()
     let surprises = Surprises()
     let dropdowns = Dropdowns()
 }
@@ -18,7 +23,8 @@ extension View {
     func environment(_ model: Model) -> some View {
         environment(model.theme).environment(model.workspaces).environment(model.wifi).environment(model.sound)
             .environment(model.bluetooth).environment(model.weather).environment(model.clock).environment(model.surprises)
-            .environment(model.dropdowns)
+            .environment(model.dropdowns).environment(model.battery).environment(model.focus).environment(model.agents)
+            .environment(model.nowPlaying).environment(model.island)
     }
 }
 
@@ -40,10 +46,22 @@ final class Bars {
             guard let bar = self?.bars[display ?? NSScreen.main?.displayID ?? 0] else { return nil }
             return Dropdowns.Place(screen: bar.screen, frames: bar.geometry.frames, isVisible: bar.panel.isOnActiveSpace)
         }
-        model.clock.onTick = { [weak model] in model?.theme.update() }
+        model.clock.onTick = { [weak model] in
+            model?.theme.update()
+            model?.focus.tick()
+            model?.agents.refresh()
+        }
         model.workspaces.onEvent = { [weak model] in model?.surprises.handle($0) }
         levels.onWindowsChange = { [weak model] in model?.workspaces.refresh() }
-        levels.onRead = { [weak model] in model?.surprises.look(at: $0) }
+        levels.onRead = { [weak self, weak model] windows in
+            model?.surprises.look(at: windows)
+            let displays = self?.bars.keys.reduce(into: [:]) { $0[$1] = CGDisplayBounds($1) } ?? [:]
+            model?.island.refresh(menuBars: TopOfScreen(windows: windows, displays: displays).menuBars)
+        }
+        model.island.start(model)
+        model.island.onOpen = { [weak model] in model?.dropdowns.close() }
+        model.dropdowns.onOpen = { [weak model] in model?.island.close() }
+        model.nowPlaying.start()
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.rebuild() } }
@@ -76,6 +94,12 @@ final class Bars {
             bars[screen.displayID] = bar
         }
         levels.watch(bars.mapValues(\.panel))
+        let notched = bars.values.first { $0.screen.auxiliaryTopLeftArea != nil && $0.screen.auxiliaryTopRightArea != nil }
+        model.island.move(to: notched.map { bar in
+            let left = bar.screen.auxiliaryTopLeftArea?.width ?? 0, right = bar.screen.auxiliaryTopRightArea?.width ?? 0
+            return Island.Place(screen: bar.screen, gaps: { (left - bar.geometry.leftWidth, right - bar.geometry.rightWidth) },
+                                isFullScreen: { !bar.panel.isOnActiveSpace })
+        }, model)
     }
 
     private func press(_ item: BarItem?, on screen: NSScreen, in view: NSView) {
@@ -104,6 +128,8 @@ final class Bars {
             model.dropdowns.toggle(kind)
         } else if name == "close" {
             model.dropdowns.close()
+        } else if name == "island" {
+            model.island.handle(url.lastPathComponent)
         } else if name == "back" {
             model.surprises.goBack()
         } else if name == "sky" {

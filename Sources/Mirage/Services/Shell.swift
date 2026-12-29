@@ -31,4 +31,25 @@ nonisolated enum Shell {
             }
         }
     }
+
+    /// The lines a running tool prints, as they come. `FileHandle.bytes` would do the same, but it reads every file in the
+    /// app one after the other, so a tool that has nothing to say holds up all the others.
+    static func lines(of file: FileHandle) -> AsyncStream<Data> {
+        AsyncStream { continuation in
+            Thread.detachNewThread {
+                var rest = Data()
+                while true {
+                    let data = file.availableData // waits for the next output; empty at the end
+                    guard !data.isEmpty else { break }
+                    rest.append(data)
+                    while let end = rest.firstIndex(of: 10) {
+                        continuation.yield(Data(rest[rest.startIndex..<end]))
+                        rest = Data(rest[(end + 1)...])
+                    }
+                }
+                if !rest.isEmpty { continuation.yield(rest) }
+                continuation.finish()
+            }
+        }
+    }
 }

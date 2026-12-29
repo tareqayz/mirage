@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The dropdowns, in bar order.
 nonisolated enum Dropdown: String, CaseIterable {
-    case wifi, sound, bluetooth, weather, calendar
+    case agents, focus, battery, wifi, sound, bluetooth, weather, calendar
 }
 
 /// Everything in the bar that reacts to the mouse.
@@ -17,6 +17,9 @@ nonisolated enum BarItem: Hashable {
 /// Where the items of one bar are, as reported by SwiftUI.
 final class BarGeometry {
     fileprivate(set) var frames: [BarItem: CGRect] = [:]
+    /// How much of the bar the items take on either side. The island in the notch keeps clear of them.
+    var leftWidth: CGFloat = 0
+    var rightWidth: CGFloat = 0
 
     func item(at x: CGFloat) -> BarItem? { Self.item(at: x, in: frames) }
 

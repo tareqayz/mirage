@@ -13,7 +13,7 @@
 	<key>NSLocationUsageDescription</key><string>macOS only gives the name of your Wi-Fi network to apps that may use your location. Mirage doesn't read or send the location itself.</string>
 	<key>NSLocationWhenInUseUsageDescription</key><string>macOS only gives the name of your Wi-Fi network to apps that may use your location. Mirage doesn't read or send the location itself.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key><string>Shows your paired devices and connects them.</string>
-	<key>NSAppleEventsUsageDescription</key><string>Opens the Restart and Shut Down dialogs from the Apple menu.</string>
+	<key>NSAppleEventsUsageDescription</key><string>Opens the Restart and Shut Down dialogs from the Apple menu, and shows the iTerm tab of an agent you click.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

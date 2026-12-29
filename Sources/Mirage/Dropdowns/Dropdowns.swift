@@ -22,6 +22,7 @@ import SwiftUI
     /// The tiles' left edge.
     private(set) var x: CGFloat = 0
     var isAppleMenuOpen = false
+    @ObservationIgnored var onOpen: (() -> Void)?
 
     @ObservationIgnored let rows = TileRows()
     /// When pointing at an item last switched to its dropdown.
@@ -67,6 +68,7 @@ import SwiftUI
         let motion: Animation? = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .snappy(duration: isSwitch ? 0.25 : 0.2)
         rows.highlighted = nil
         if !isSwitch {
+            onOpen?()
             card = nil
             self.x = x
             panel.setFrame(NSRect(x: screen.minX, y: screen.minY, width: screen.width, height: screen.height - BarPanel.height), display: false)
@@ -107,8 +109,10 @@ import SwiftUI
 
     /// Opens the dropdown `offset` items further along the bar.
     private func step(_ offset: Int) {
-        let kinds = Dropdown.allCases
-        guard let open, let index = kinds.firstIndex(of: open.kind) else { return }
+        guard let open, let frames = place(open.display)?.frames else { return }
+        // A Mac without a battery has no battery item.
+        let kinds = Dropdown.allCases.filter { frames[.dropdown($0)] != nil }
+        guard let index = kinds.firstIndex(of: open.kind) else { return }
         show(kinds[(index + offset + kinds.count) % kinds.count], on: open.display)
     }
 
@@ -140,6 +144,9 @@ private struct DropdownStage: View {
 
     @ViewBuilder private func content(_ kind: Dropdown) -> some View {
         switch kind {
+        case .agents: AgentTiles()
+        case .focus: FocusTiles()
+        case .battery: BatteryTiles()
         case .wifi: WiFiTiles()
         case .sound: SoundTiles()
         case .bluetooth: BluetoothTiles()

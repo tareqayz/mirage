@@ -69,12 +69,10 @@ nonisolated enum AeroSpace {
                     process.standardInput = FileHandle.nullDevice
                     if (try? process.run()) != nil {
                         await withTaskCancellationHandler {
-                            do {
-                                for try await line in pipe.fileHandleForReading.bytes.lines {
-                                    wait = 1
-                                    if let event = Event(line: Data(line.utf8)) { continuation.yield(event) }
-                                }
-                            } catch {}
+                            for await line in Shell.lines(of: pipe.fileHandleForReading) {
+                                wait = 1
+                                if let event = Event(line: line) { continuation.yield(event) }
+                            }
                         } onCancel: { process.terminate() }
                     }
                     try? await Task.sleep(for: .seconds(wait))

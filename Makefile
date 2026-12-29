@@ -13,19 +13,23 @@ IDENTITY ?= $(shell security find-identity -v -p codesigning | awk '/Apple Devel
 ifeq ($(strip $(IDENTITY)),)
 IDENTITY := -
 endif
-# Lets you run who-switched in a terminal. Left alone if something else already has that name.
-TOOL    := $(HOME)/.local/bin/who-switched
+# Lets you run these in a terminal. A name that something else already has is left alone.
+TOOLS   := mirage who-switched
+BIN     := $(HOME)/.local/bin
 
 .PHONY: bundle install test check-clicks icons stop
 
 bundle:
 	swift build -c release
 	rm -rf $(BUNDLE)
-	mkdir -p $(BUNDLE)/Contents/MacOS $(BUNDLE)/Contents/Resources
+	mkdir -p $(BUNDLE)/Contents/MacOS $(BUNDLE)/Contents/Resources $(BUNDLE)/Contents/Frameworks
+	clang -dynamiclib -fobjc-arc -Wall -O2 -mmacosx-version-min=27.0 -arch arm64 -arch arm64e -framework Foundation \
+		-o $(BUNDLE)/Contents/Frameworks/libNowPlaying.dylib Support/NowPlaying/NowPlaying.m
 	cp .build/release/Mirage $(BUNDLE)/Contents/MacOS/Mirage
 	cp Support/Info.plist $(BUNDLE)/Contents/Info.plist
-	cp LICENSE Support/StableBar-LICENSE Support/who-switched Support/icon_map.json $(BUNDLE)/Contents/Resources/
+	cp LICENSE Support/StableBar-LICENSE Support/who-switched Support/mirage Support/icon_map.json Support/NowPlaying/now-playing.pl $(BUNDLE)/Contents/Resources/
 	@[ "$(IDENTITY)" != "-" ] || echo "No Apple Development certificate found: signing ad hoc. macOS will ask for the permissions again after each build."
+	codesign --force --sign "$(IDENTITY)" $(BUNDLE)/Contents/Frameworks/libNowPlaying.dylib
 	codesign --force --sign "$(IDENTITY)" $(BUNDLE)
 
 # Moved, not copied: with two copies on disk, macOS could open the wrong one.
@@ -33,9 +37,10 @@ install: bundle stop
 	mkdir -p $(HOME)/Applications
 	rm -rf "$(TARGET)"
 	mv $(BUNDLE) "$(TARGET)"
-	@mkdir -p "$(dir $(TOOL))"
-	@if [ -L "$(TOOL)" ] || [ ! -e "$(TOOL)" ]; then \
-		case "$$(readlink "$(TOOL)")" in ""|"$(TARGET)"/*) ln -sfn "$(TARGET)/Contents/Resources/who-switched" "$(TOOL)";; esac; fi
+	@mkdir -p "$(BIN)"
+	@for tool in $(TOOLS); do link="$(BIN)/$$tool"; \
+		if [ -L "$$link" ] || [ ! -e "$$link" ]; then \
+			case "$$(readlink "$$link")" in ""|"$(TARGET)"/*) ln -sfn "$(TARGET)/Contents/Resources/$$tool" "$$link";; esac; fi; done
 	open -g "$(TARGET)"
 
 test:

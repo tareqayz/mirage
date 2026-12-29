@@ -19,6 +19,7 @@ struct Palette: Equatable {
     let disc: Color
     let accent: Color       // switches, sliders, the selected disc, today
     let onAccent: Color
+    var attention = Color(argb: 0xffffae85) // an agent that needs you, a low battery
 
     static let night = Palette(
         isNight: true,
@@ -44,6 +45,7 @@ extension Palette {
         palette.inkDim = Color(argb: 0x9414214a)
         palette.shadow = Color(argb: 0x47ffffff)
         palette.glow = isNight ? Color(argb: 0xff3553b8) : Color(argb: 0xff9a5600)
+        palette.attention = Color(argb: 0xffc2410c)
         return palette
     }
 }

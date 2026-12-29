@@ -10,6 +10,7 @@ struct BarView: View {
     let rightWidth: CGFloat
 
     @Environment(Theme.self) private var theme
+    @Environment(Battery.self) private var battery
 
     var body: some View {
         HStack(spacing: 0) {
@@ -18,9 +19,13 @@ struct BarView: View {
                 WorkspaceItems(geometry: geometry)
                 FrontAppItem(geometry: geometry)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { geometry.leftWidth = $0 }
             .frame(width: leftWidth, alignment: .leading)
             Spacer(minLength: 0)
             HStack(spacing: 14) {
+                AgentsItem().barItem(.dropdown(.agents), in: geometry)
+                FocusItem().barItem(.dropdown(.focus), in: geometry)
+                if battery.state != nil { BatteryItem().barItem(.dropdown(.battery), in: geometry) }
                 WiFiItem().barItem(.dropdown(.wifi), in: geometry)
                 SoundItem().barItem(.dropdown(.sound), in: geometry)
                 BluetoothItem().barItem(.dropdown(.bluetooth), in: geometry)
@@ -28,6 +33,7 @@ struct BarView: View {
                 ClockItem().barItem(.dropdown(.calendar), in: geometry)
             }
             .padding(.trailing, 13).padding(.top, 1)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { geometry.rightWidth = $0 }
             .frame(width: rightWidth, alignment: .trailing)
         }
         .lineLimit(1)
@@ -64,7 +70,7 @@ private struct InkText: View {
 }
 
 /// The icons of a workspace's apps.
-private struct AppIconRow: View {
+struct AppIconRow: View {
     let apps: [String]
 
     var body: some View {
@@ -178,6 +184,56 @@ private struct StatusColor: ViewModifier {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { dropdowns.toggle(dropdown) }
+    }
+}
+
+/// How many agents are working or waiting, with a dot when one needs you.
+private struct AgentsItem: View {
+    @Environment(Agents.self) private var agents
+    @Environment(Theme.self) private var theme
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Glyph("sparkles")
+            if agents.active > 0 {
+                Text("\(agents.active)").font(.system(size: 13).monospacedDigit()).contentTransition(.numericText())
+            }
+            if agents.needsYou { Circle().fill(theme.palette.attention).frame(width: 7, height: 7) }
+        }
+        .modifier(StatusColor(dropdown: .agents, isMuted: agents.active == 0))
+        .accessibilityLabel(agents.needsYou ? "Agents, one needs you" : "Agents, \(agents.active) working")
+    }
+}
+
+private struct FocusItem: View {
+    @Environment(Focus.self) private var focus
+
+    var body: some View {
+        let mode = focus.currentMode
+        Glyph(mode?.symbol ?? "moon")
+            .contentTransition(.symbolEffect(.replace))
+            .frame(width: 18)
+            .modifier(StatusColor(dropdown: .focus, isMuted: mode == nil))
+            .accessibilityLabel(mode.map { "Focus, \($0.name)" } ?? "Focus, off")
+    }
+}
+
+private struct BatteryItem: View {
+    @Environment(Battery.self) private var battery
+    @Environment(Theme.self) private var theme
+
+    var body: some View {
+        if let state = battery.state {
+            HStack(spacing: 4) {
+                Group {
+                    if state.isLow { Glyph(state.symbol).foregroundStyle(theme.palette.attention) } else { Glyph(state.symbol) }
+                }
+                .contentTransition(.symbolEffect(.replace))
+                Text("\(state.percent)%").font(.system(size: 13).monospacedDigit())
+            }
+            .modifier(StatusColor(dropdown: .battery))
+            .accessibilityLabel("Battery, \(state.percent)%\(state.isCharging ? ", charging" : "")")
+        }
     }
 }
 
